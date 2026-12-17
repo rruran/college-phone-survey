@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>大学生手机使用现状及手机沉迷调查</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<style>
+:root{--blue:#315efb;--ink:#202638;--muted:#687386;--bg:#f4f6fb;--line:#e5e9f2}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.65 system-ui,-apple-system,"Microsoft Yahei",sans-serif}
+header{background:linear-gradient(125deg,#284bd8,#6686ff);color:white;padding:28px 18px}header .wrap,main{max-width:900px;margin:auto}h1{font-size:25px;margin:0 0 8px}header p{margin:0;opacity:.92}
+main{padding:20px 14px 60px}.card{background:white;border:1px solid var(--line);border-radius:15px;padding:20px;margin:0 0 16px;box-shadow:0 4px 18px #1b2b5510}
+h2{font-size:19px;margin:0 0 12px}.hint{color:var(--muted);font-size:13px}.q{padding:14px 0;border-top:1px solid var(--line)}.q:first-child{border-top:0}.qtitle{font-weight:600;margin-bottom:8px}.req{color:#d33}
+.options{display:flex;flex-wrap:wrap;gap:9px 16px}.options label{display:flex;align-items:center;gap:6px;font-weight:400}.options input{accent-color:var(--blue)}
+input[type=text],input[type=email],input[type=password],select,textarea{width:100%;padding:11px;border:1px solid #ccd3e1;border-radius:9px;font:inherit;background:white}
+button{border:0;border-radius:9px;background:var(--blue);color:white;padding:11px 17px;font:inherit;cursor:pointer}button.secondary{background:#edf1ff;color:#2447d8}button.danger{background:#b42318}button:disabled{opacity:.5;cursor:not-allowed}
+.actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:16px}.hidden{display:none!important}.nav{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px}.nav button{background:#e9edfa;color:#27324a}.nav button.active{background:var(--blue);color:white}
+.statgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:12px}.stat{background:#f5f7ff;border-radius:12px;padding:14px}.stat b{display:block;font-size:26px;color:#294edb}.stat span{font-size:13px;color:var(--muted)}
+table{width:100%;border-collapse:collapse;font-size:13px}th,td{border-bottom:1px solid var(--line);padding:9px;text-align:left;vertical-align:top}th{background:#f7f8fc}.scroll{overflow:auto}.notice{padding:12px;border-radius:9px;background:#fff8e6;color:#795500;font-size:13px}.success{background:#eaf8ef;color:#176b36}.error{background:#fff0ef;color:#a3261d}
+footer{text-align:center;color:var(--muted);font-size:12px;padding:22px}
+@media(max-width:600px){.card{padding:15px}h1{font-size:21px}}
+</style>
+</head>
+<body>
+<header><div class="wrap"><h1>大学生手机使用现状及手机沉迷调查</h1><p>本问卷仅用于大学生期末实践活动，采用匿名方式收集，数据仅用于课程统计分析。</p></div></header>
+<main>
+<div class="nav"><button id="tabSurvey" class="active" onclick="showTab('survey')">填写问卷</button><button id="tabAdmin" onclick="showTab('admin')">管理员入口</button></div>
+<section id="survey">
+<div class="card"><h2>填写说明</h2><p>问卷预计需要 3～5 分钟。请根据真实情况作答，每个浏览器原则上只能提交一次。请勿填写姓名、学号、手机号等身份信息。</p><div class="notice">本问卷为课程实践调查，不用于临床诊断。提交后无法由填写者自行修改。</div></div>
+<form id="surveyForm">
+<div id="questions"></div>
+<div class="card"><div class="qtitle">其他意见（选填）</div><textarea id="extra" rows="3" placeholder="你认为大学生应该如何合理使用手机？"></textarea><div class="actions"><button id="submitBtn" type="submit">提交问卷</button></div><p id="submitMsg" class="hint" aria-live="polite"></p></div>
+</form>
+</section>
+<section id="admin" class="hidden">
+<div class="card" id="loginCard"><h2>管理员登录</h2><p class="hint">管理员账号需先在 Supabase 后台创建，并按 README 完成管理员授权。</p><label>邮箱</label><input id="email" type="email" autocomplete="username"><p></p><label>密码</label><input id="password" type="password" autocomplete="current-password"><div class="actions"><button onclick="login()">登录</button></div><p id="loginMsg" class="hint"></p></div>
+<div id="dashboard" class="hidden">
+<div class="card"><div style="display:flex;justify-content:space-between;gap:10px;align-items:center;flex-wrap:wrap"><h2>调查数据管理</h2><button class="secondary" onclick="logout()">退出登录</button></div><div class="actions"><button onclick="loadData()">刷新数据</button><button class="secondary" onclick="exportCSV()">导出 Excel 可打开的 CSV</button><button class="secondary" onclick="makeReport()">生成调查报告摘要</button></div><p id="adminMsg" class="hint"></p></div>
+<div class="card"><div class="statgrid"><div class="stat"><b id="total">0</b><span>有效答卷</span></div><div class="stat"><b id="avgHours">-</b><span>平均每日使用时长</span></div><div class="stat"><b id="highRisk">-</b><span>高沉迷倾向比例</span></div></div></div>
+<div class="card"><h2>每日手机使用时长分布</h2><canvas id="hoursChart"></canvas></div>
+<div class="card"><h2>手机主要用途分布</h2><canvas id="purposeChart"></canvas></div>
+<div class="card"><h2>沉迷倾向题目平均分</h2><canvas id="addictionChart"></canvas></div>
+<div class="card"><h2>答卷明细</h2><div class="scroll"><table><thead><tr><th>提交时间</th><th>年级</th><th>每日时长</th><th>主要用途</th><th>沉迷均分</th><th>其他意见</th></tr></thead><tbody id="rows"></tbody></table></div></div>
+<div class="card hidden" id="reportCard"><h2>调查报告摘要</h2><div id="reportText"></div><div class="actions"><button class="secondary" onclick="copyReport()">复制报告摘要</button></div></div>
+</div></section>
+</main><footer>大学生期末实践活动问卷 · 匿名调查</footer>
+<script>
+const SUPABASE_URL = "https://majhvimlfxvbzxuajbuu.supabase.co/rest/v1/";
+const SUPABASE_ANON_KEY = "sb_secret_RdBMlUfrGVvAsy-QVti5mQ_tGWY0Elt";
+let db=null, allRows=[], charts={};
+const questions=[
+{section:"一、基本信息",items:[
+{id:"gender",t:"1. 你的性别",o:["男","女","不便透露"]},
+{id:"grade",t:"2. 你目前所在年级",o:["大一","大二","大三","大四","研究生及以上"]},
+{id:"major",t:"3. 你的专业类别",o:["文史哲类","经管法类","理工类","医学类","艺术体育类","其他"]},
+{id:"device",t:"4. 你主要使用哪种手机系统",o:["Android（安卓）","iOS（苹果）","其他"]}]},
+{section:"二、手机使用现状",items:[
+{id:"hours",t:"5. 你平均每天使用手机的总时长",o:["少于2小时","2～4小时","4～6小时","6～8小时","8小时以上"]},
+{id:"check",t:"6. 你通常多久查看一次手机",o:["不到15分钟一次","15～30分钟一次","约1小时一次","有需要才查看"]},
+{id:"bed",t:"7. 你是否经常在睡前使用手机",o:["从不","很少","有时","经常","总是"]},
+{id:"purpose",t:"8. 你使用手机最主要的用途",o:["学习/查资料","社交聊天","短视频/直播","游戏","新闻/资讯","购物/生活服务","其他"]},
+{id:"class",t:"9. 上课期间使用手机的频率",o:["从不","很少","有时","经常","几乎每节课"]},
+{id:"weekend",t:"10. 周末手机使用时间是否比平时更长",o:["明显更长","略长","差不多","更短"]}]},
+{section:"三、手机沉迷倾向（请按实际情况选择）",items:[
+{id:"a1",t:"11. 即使没有重要事情，我也会习惯性拿起手机",o:["非常不符合","不符合","一般","符合","非常符合"]},
+{id:"a2",t:"12. 手机不在身边时，我会感到不安或焦虑",o:["非常不符合","不符合","一般","符合","非常符合"]},
+{id:"a3",t:"13. 我常常计划少玩一会儿手机，但实际很难做到",o:["非常不符合","不符合","一般","符合","非常符合"]},
+{id:"a4",t:"14. 使用手机经常让我推迟睡觉或影响睡眠",o:["非常不符合","不符合","一般","符合","非常符合"]},
+{id:"a5",t:"15. 手机使用影响了我的学习效率或专注力",o:["非常不符合","不符合","一般","符合","非常符合"]},
+{id:"a6",t:"16. 与现实中的人相处时，我也会频繁看手机",o:["非常不符合","不符合","一般","符合","非常符合"]},
+{id:"a7",t:"17. 当不能使用手机时，我会明显烦躁或无聊",o:["非常不符合","不符合","一般","符合","非常符合"]}]},
+{section:"四、手机使用原因",items:[
+{id:"reason1",t:"18. 你使用手机的主要原因（可多选）",multi:true,o:["学习需要","社交需要","消遣娱乐","缓解压力/情绪","打发时间","获取资讯","生活办事"]},
+{id:"reason2",t:"19. 哪类内容最容易让你持续使用手机",o:["短视频/直播","社交消息","网络游戏","连续剧/影视","购物/资讯推荐","学习内容","其他"]},
+{id:"reason3",t:"20. 你觉得自己难以减少手机使用的主要原因",o:["缺乏自控力","内容有吸引力","学习/工作需要","害怕错过消息","无聊或压力大","周围人都在使用","没有特别原因"]}]},
+{section:"五、手机使用的影响",items:[
+{id:"impact1",t:"21. 手机使用对你学习效率的总体影响",o:["明显提高","略有提高","没有明显影响","略有降低","明显降低"]},
+{id:"impact2",t:"22. 手机使用对你睡眠质量的影响",o:["明显改善","略有改善","没有明显影响","略有影响","明显影响"]},
+{id:"impact3",t:"23. 手机使用是否减少了你线下社交或运动时间",o:["完全没有","比较少","一般","比较多","非常多"]},
+{id:"impact4",t:"24. 你是否因长时间使用手机出现身体不适",o:["从未","很少","有时","经常","几乎每天"]}]},
+{section:"六、改善措施与建议",items:[
+{id:"measure",t:"25. 你尝试过哪些控制手机使用的方法（可多选）",multi:true,o:["设置使用时长限制","关闭非必要通知","学习时将手机放远","使用专注/自律软件","培养运动或阅读习惯","没有尝试过"]},
+{id:"willing",t:"26. 你是否愿意主动减少非必要的手机使用",o:["非常不愿意","不太愿意","一般","比较愿意","非常愿意"]},
+{id:"support",t:"27. 你认为学校最应该提供哪类帮助",o:["开展时间管理教育","增加文体活动","开展心理健康讲座","改善学习环境","提供数字素养课程","其他"]},
+{id:"self",t:"28. 你认为自己目前的手机使用状态",o:["非常合理","比较合理","一般","不太合理","非常不合理"]}
+]}];
+function esc(s){return String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
+function renderQuestions(){
+ const root=document.getElementById("questions");
+ root.innerHTML=questions.map((sec,si)=>`<div class="card"><h2>${sec.section}</h2>${sec.items.map(q=>`<div class="q"><div class="qtitle">${q.t}${q.multi?'（可多选）':' <span class="req">*</span>'}</div><div class="options">${q.o.map((v,i)=>`<label><input type="${q.multi?'checkbox':'radio'}" name="${q.id}" value="${esc(v)}" ${q.multi?'':'required'}> ${esc(v)}</label>`).join("")}</div></div>`).join("")}</div>`).join("");
+}
+function showTab(tab){document.getElementById("survey").classList.toggle("hidden",tab!=="survey");document.getElementById("admin").classList.toggle("hidden",tab!=="admin");document.getElementById("tabSurvey").classList.toggle("active",tab==="survey");document.getElementById("tabAdmin").classList.toggle("active",tab==="admin");}
+function init(){renderQuestions();if(SUPABASE_URL.startsWith("https://")&&SUPABASE_ANON_KEY.length>20)db=window.supabase.createClient(SUPABASE_URL,SUPABASE_ANON_KEY);else{document.getElementById("submitMsg").textContent="网站尚未配置数据库。请管理员按 README 配置 Supabase 后再发布。";document.getElementById("submitBtn").disabled=true;}}
+document.getElementById("surveyForm").addEventListener("submit",async e=>{
+ e.preventDefault();const msg=document.getElementById("submitMsg"),btn=document.getElementById("submitBtn");
+ if(!db){msg.textContent="数据库尚未配置。";return;}
+ if(localStorage.getItem("phone_survey_submitted_v1")){msg.textContent="此浏览器已经提交过问卷，请勿重复提交。";return;}
+ const answers={};for(const sec of questions)for(const q of sec.items){const nodes=[...document.querySelectorAll(`[name="${q.id}"]`)];answers[q.id]=q.multi?nodes.filter(n=>n.checked).map(n=>n.value):(nodes.find(n=>n.checked)?.value||"");}
+ const addiction=["a1","a2","a3","a4","a5","a6","a7"].map(k=>["非常不符合","不符合","一般","符合","非常符合"].indexOf(answers[k])+1);
+ const payload={answers,extra:document.getElementById("extra").value.trim(),addiction_score:addiction.reduce((a,b)=>a+b,0)/7};
+ btn.disabled=true;msg.textContent="正在提交…";
+ const {error}=await db.from("survey_responses").insert(payload);
+ if(error){msg.textContent="提交失败："+error.message+"。请稍后重试。";btn.disabled=false;}
+ else{localStorage.setItem("phone_survey_submitted_v1","1");msg.textContent="提交成功，感谢参与！";document.getElementById("surveyForm").reset();}
+});
+async function login(){if(!db){document.getElementById("loginMsg").textContent="数据库未配置。";return;}const email=document.getElementById("email").value,password=document.getElementById("password").value;const {error}=await db.auth.signInWithPassword({email,password});if(error){document.getElementById("loginMsg").textContent="登录失败："+error.message;return;}const {data}=await db.from("admin_profiles").select("is_admin").eq("user_id",(await db.auth.getUser()).data.user.id).maybeSingle();if(!data?.is_admin){await db.auth.signOut();document.getElementById("loginMsg").textContent="该账号尚未获得管理员权限。";return;}document.getElementById("loginCard").classList.add("hidden");document.getElementById("dashboard").classList.remove("hidden");loadData();}
+async function logout(){await db.auth.signOut();document.getElementById("loginCard").classList.remove("hidden");document.getElementById("dashboard").classList.add("hidden");}
+async function loadData(){const msg=document.getElementById("adminMsg");msg.textContent="正在读取数据…";const {data,error}=await db.from("survey_responses").select("*").order("created_at",{ascending:false});if(error){msg.textContent="读取失败："+error.message;return;}allRows=data||[];msg.textContent="数据已更新。";renderDashboard();}
+function countBy(key){const m={};allRows.forEach(r=>{let v=r.answers?.[key];if(Array.isArray(v))v.forEach(x=>m[x]=(m[x]||0)+1);else if(v)m[v]=(m[v]||0)+1;});return m;}
+function chart(id,type,labels,data,label){if(charts[id])charts[id].destroy();charts[id]=new Chart(document.getElementById(id),{type,data:{labels,datasets:[{label,data,backgroundColor:["#315efb","#6b8cff","#f5a623","#35a66f","#a66be0","#e16b8c","#7b8798"],borderWidth:1}]},options:{responsive:true,plugins:{legend:{display:type==="doughnut"}}}});}
+function renderDashboard(){
+ document.getElementById("total").textContent=allRows.length;
+ const hrs=["少于2小时","2～4小时","4～6小时","6～8小时","8小时以上"],h=countBy("hours"),weights=[1,3,5,7,9],n=allRows.length;
+ const avg=n?allRows.reduce((s,r)=>s+Math.max(0,hrs.indexOf(r.answers?.hours)),0)/n:0;
+ document.getElementById("avgHours").textContent=n?["少于2小时","约2～4小时","约4～6小时","约6～8小时","8小时以上"][Math.round(avg)]:"-";
+ document.getElementById("highRisk").textContent=n?(allRows.filter(r=>Number(r.addiction_score)>=3.5).length/n*100).toFixed(1)+"%":"-";
+ chart("hoursChart","bar",hrs,hrs.map(x=>h[x]||0),"人数");
+ const p=countBy("purpose");chart("purposeChart","doughnut",Object.keys(p),Object.values(p),"人数");
+ const keys=["a1","a2","a3","a4","a5","a6","a7"],labels=["习惯性拿手机","手机不在身边焦虑","难以控制时长","影响睡眠","影响学习专注","社交时频繁看手机","无法使用时烦躁"];
+ const means=keys.map(k=>{let vals=allRows.map(r=>["非常不符合","不符合","一般","符合","非常符合"].indexOf(r.answers?.[k])+1).filter(v=>v>0);return vals.length?vals.reduce((a,b)=>a+b,0)/vals.length:0;});
+ chart("addictionChart","bar",labels,means.map(x=>Number(x.toFixed(2))),"平均分");
+ document.getElementById("rows").innerHTML=allRows.slice(0,300).map(r=>`<tr><td>${new Date(r.created_at).toLocaleString()}</td><td>${esc(r.answers?.grade)}</td><td>${esc(r.answers?.hours)}</td><td>${esc(r.answers?.purpose)}</td><td>${Number(r.addiction_score||0).toFixed(2)}</td><td>${esc(r.extra)}</td></tr>`).join("");
+}
+function exportCSV(){const cols=["提交时间","性别","年级","专业","手机系统","每日使用时长","查看频率","睡前使用","主要用途","上课使用频率","沉迷倾向均分","其他意见"];const keys=["created_at","gender","grade","major","device","hours","check","bed","purpose","class","addiction_score","extra"];const lines=[cols,...allRows.map(r=>keys.map(k=>k==="created_at"?new Date(r[k]).toLocaleString():k==="addiction_score"?Number(r[k]||0).toFixed(2):k==="extra"?r.extra:(r.answers?.[k]??"")))];const csv="\\ufeff"+lines.map(row=>row.map(v=>'"'+String(v??"").replace(/"/g,'""')+'"').join(",")).join("\\r\\n");const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([csv],{type:"text/csv;charset=utf-8"}));a.download="大学生手机使用调查数据.csv";a.click();URL.revokeObjectURL(a.href);}
+function makeReport(){const n=allRows.length;if(!n){alert("目前还没有答卷数据。");return;}const h=countBy("hours"),p=countBy("purpose"),topH=Object.entries(h).sort((a,b)=>b[1]-a[1])[0],topP=Object.entries(p).sort((a,b)=>b[1]-a[1])[0],risk=allRows.filter(r=>Number(r.addiction_score)>=3.5).length/n*100;const text=`本次“大学生手机使用现状及手机沉迷调查”共收集有效问卷 ${n} 份。\\n\\n从每日使用时长看，人数最多的区间为“${topH?.[0]||"暂无"}”，共 ${topH?.[1]||0} 人；最主要的手机用途为“${topP?.[0]||"暂无"}”，共 ${topP?.[1]||0} 人。按沉迷倾向量表均分不低于 3.5 分作为本次统计中的较高倾向参考线，符合者占 ${risk.toFixed(1)}%。\\n\\n建议：学生可设置非必要应用使用时长、减少睡前刷手机、在学习时开启专注模式；学校可结合时间管理、数字素养教育及文体活动，引导学生形成健康的手机使用习惯。\\n\\n说明：以上为描述性统计结果，仅反映本次样本情况，不代表所有大学生，也不能作为医学诊断。`;window.currentReport=text;document.getElementById("reportText").innerText=text;document.getElementById("reportCard").classList.remove("hidden");}
+function copyReport(){navigator.clipboard?.writeText(window.currentReport||"");}
+init();
+</script></body></html>
